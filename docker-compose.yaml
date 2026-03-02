@@ -1,0 +1,78 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: memed_postgres
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: super_secret_admin
+      POSTGRES_DB: memed_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d memed_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+
+  worker:
+    build: 
+      context: ./worker
+      dockerfile: Dockerfile
+    container_name: memed_worker
+    environment:
+      - DB_DSN=postgres://app_writer:writer_pass_123@postgres:5432/memed_db?sslmode=disable
+    volumes:
+      - ./data/segmentations.csv:/app/segmentations.csv 
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 128M
+
+  api:
+    build: 
+      context: ./api
+      dockerfile: Dockerfile
+    environment:
+      - DB_DSN=postgres://app_reader:reader_pass_123@postgres:5432/memed_db?sslmode=disable
+      - PORT=8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default:
+        aliases:
+          - api
+    deploy:
+      mode: replicated
+      replicas: 3
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 64M 
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: memed_proxy
+    ports:
+      - "8080:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
