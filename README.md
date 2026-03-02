@@ -1,4 +1,4 @@
-# Memed Data Ingestion & Query API 🚀
+# Data Ingestion Project 🚀
 
 Fala pessoal! Este projeto é uma solução focada em resolver um problema clássico: mastigar um CSV pesado (mais de 1 milhão de linhas) e servir esses dados de forma ultra rápida via API REST. 
 
